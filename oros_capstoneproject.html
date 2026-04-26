@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--
+    JavaScript Array Gallery Capstone Project
+    Author: Christina Oros 
+    Date:   04/24/2026
+   
+  -->
+  <meta charset="UTF-8" />
+  <title>Image Gallery</title>
+  <style>
+    /* General page styles */
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 960px;
+      margin: 30px auto;
+      padding: 0 20px;
+      background-color: #f0f0f0;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    /* ── Add / Edit Form ── */
+    form {
+      background: white;
+      padding: 20px;
+      border: 1px solid #ccc;
+      margin-bottom: 15px;
+    }
+
+    form h2 {
+      margin-top: 0;
+      font-size: 18px;
+    }
+
+    form label {
+      display: block;
+      margin-top: 10px;
+      font-weight: bold;
+    }
+
+    form input {
+      width: 100%;
+      padding: 8px;
+      margin-top: 4px;
+      box-sizing: border-box;
+      border: 1px solid #ccc;
+    }
+
+    /* Highlight invalid inputs in red */
+    form input.invalid {
+      border: 1px solid red;
+    }
+
+    .error-msg {
+      color: red;
+      font-size: 13px;
+      margin-top: 3px;
+    }
+
+    .form-buttons {
+      margin-top: 15px;
+      display: flex;
+      gap: 10px;
+    }
+
+    .btn-add {
+      padding: 9px 20px;
+      background-color: #4CAF50;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+
+    .btn-add:hover { background-color: #45a049; }
+
+    .btn-cancel {
+      padding: 9px 20px;
+      background-color: #999;
+      color: white;
+      border: none;
+      cursor: pointer;
+      display: none; /* hidden unless editing */
+    }
+
+    .btn-cancel:hover { background-color: #777; }
+
+    /* ── Counter ── */
+    #counter {
+      font-size: 16px;
+      font-weight: bold;
+      margin-bottom: 15px;
+    }
+
+    /* ── Gallery grid ── */
+    #gallery {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 15px;
+    }
+
+    /* ── Image card ── */
+    .card {
+      background: white;
+      border: 2px solid #ccc;
+      padding: 10px;
+      text-align: center;
+      cursor: pointer;
+    }
+
+    /* Highlight card when selected */
+    .card.selected {
+      border: 2px solid #3498db;
+      background-color: #eaf4fd;
+    }
+
+    .card img {
+      width: 100%;
+      height: 150px;
+      object-fit: cover;
+    }
+
+    .card h3 {
+      font-size: 15px;
+      margin: 8px 0 4px;
+    }
+
+    .card p {
+      font-size: 13px;
+      color: #555;
+      margin: 0 0 10px;
+    }
+
+    .card-buttons {
+      display: flex;
+      gap: 6px;
+      justify-content: center;
+    }
+
+    /* Delete button on each card */
+    .btn-delete {
+      padding: 5px 12px;
+      background-color: #e74c3c;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+
+    .btn-delete:hover { background-color: #c0392b; }
+
+    /* Edit button on each card */
+    .btn-edit {
+      padding: 5px 12px;
+      background-color: #f39c12;
+      color: white;
+      border: none;
+      cursor: pointer;
+    }
+
+    .btn-edit:hover { background-color: #d68910; }
+  </style>
+</head>
+<body>
+
+  <h1>Image Gallery</h1>
+
+  <!-- ── Form: Add or Edit an image ── -->
+  <form id="image-form">
+    <h2 id="form-title">Add New Image</h2>
+
+    <label for="input-url">Image URL: *</label>
+    <input type="text" id="input-url" placeholder="https://example.com/image.jpg" />
+    <div class="error-msg" id="err-url"></div>
+
+    <label for="input-title">Title: *</label>
+    <input type="text" id="input-title" placeholder="Image title" />
+    <div class="error-msg" id="err-title"></div>
+
+    <label for="input-desc">Description (optional):</label>
+    <input type="text" id="input-desc" placeholder="Short description" />
+
+    <div class="form-buttons">
+      <button type="submit" class="btn-add" id="btn-submit">Add Image</button>
+      <button type="button" class="btn-cancel" id="btn-cancel">Cancel Edit</button>
+    </div>
+  </form>
+
+  <!-- ── Counter: shows total number of images ── -->
+  <p id="counter">Total Images: 0</p>
+
+  <!-- ── Gallery container: image cards go here ── -->
+  <div id="gallery"></div>
+
+
+  <script>
+    /*
+     * =====================================================
+     *  IMAGE GALLERY — JavaScript
+     *
+     *  Sections:
+     *    1. Data Array & State
+     *    2. Input Validation
+     *    3. Array Operations  (add, remove, update)
+     *    4. DOM Functions     (createCard, displayGallery, clearGallery)
+     *    5. Event Handlers
+     * =====================================================
+     */
+
+
+    /* =====================================================
+     * 1. DATA ARRAY & STATE
+     * imageArray stores all image objects.
+     * editingIndex tracks which item is being edited (-1 = none).
+     * selectedIndex tracks which card is currently selected.
+     * ===================================================== */
+    var imageArray   = [];
+    var editingIndex = -1;
+    var selectedIndex = -1;
+
+
+    /* =====================================================
+     * 2. INPUT VALIDATION
+     * validateForm() checks that required fields are filled.
+     * Returns true if valid, false if not.
+     * ===================================================== */
+    function validateForm() {
+      var isValid = true;
+
+      // Get input values
+      var url   = document.getElementById("input-url").value.trim();
+      var title = document.getElementById("input-title").value.trim();
+
+      // Clear previous error messages and styles
+      document.getElementById("err-url").innerHTML   = "";
+      document.getElementById("err-title").innerHTML = "";
+      document.getElementById("input-url").classList.remove("invalid");
+      document.getElementById("input-title").classList.remove("invalid");
+
+      // Check URL field
+      if (url === "") {
+        document.getElementById("err-url").innerHTML = "Image URL is required.";
+        document.getElementById("input-url").classList.add("invalid");
+        isValid = false;
+      }
+
+      // Check Title field
+      if (title === "") {
+        document.getElementById("err-title").innerHTML = "Title is required.";
+        document.getElementById("input-title").classList.add("invalid");
+        isValid = false;
+      }
+
+      return isValid;
+    }
+
+
+    /* =====================================================
+     * 3. ARRAY OPERATIONS
+     * ===================================================== */
+
+    // Add a new image object to the end of imageArray
+    function addImage(url, title, description) {
+      var newImage = {
+        url:         url,
+        title:       title,
+        description: description
+      };
+      imageArray.push(newImage);   // array method: push
+    }
+
+    // Remove one image from imageArray at the given index
+    function removeImage(index) {
+      imageArray.splice(index, 1); // array method: splice
+
+      // Reset selected/editing state if the removed card was active
+      if (selectedIndex === index) selectedIndex = -1;
+      if (editingIndex  === index) cancelEdit();
+    }
+
+    // Update an existing image object in imageArray
+    function updateImage(index, url, title, description) {
+      imageArray[index].url         = url;
+      imageArray[index].title       = title;
+      imageArray[index].description = description;
+    }
+
+
+    /* =====================================================
+     * 4. DOM FUNCTIONS
+     * ===================================================== */
+
+    // updateCounter — updates the counter element with the current array length
+    function updateCounter() {
+      document.getElementById("counter").innerHTML =
+        "Total Images: " + imageArray.length;
+    }
+
+    // clearGallery — removes all child elements from the gallery div
+    function clearGallery() {
+      document.getElementById("gallery").innerHTML = "";
+    }
+
+    // createCard — dynamically builds a card element for one image
+    function createCard(image, index) {
+      // Create the outer card div
+      var card = document.createElement("div");
+      card.className = "card";
+
+      // Highlight if this card is selected
+      if (index === selectedIndex) {
+        card.classList.add("selected");
+      }
+
+      // Create the image element
+      var img = document.createElement("img");
+      img.src = image.url;
+      img.alt = image.title;
+
+      // Create the title heading
+      var title = document.createElement("h3");
+      title.innerHTML = image.title;
+
+      // Create the description paragraph
+      var desc = document.createElement("p");
+      desc.innerHTML = image.description !== "" ? image.description : "No description.";
+
+      // Create the button container
+      var btnContainer = document.createElement("div");
+      btnContainer.className = "card-buttons";
+
+      // Create the Delete button
+      var deleteBtn = document.createElement("button");
+      deleteBtn.className = "btn-delete";
+      deleteBtn.innerHTML = "Delete";
+
+      // Create the Edit button
+      var editBtn = document.createElement("button");
+      editBtn.className = "btn-edit";
+      editBtn.innerHTML = "Edit";
+
+      // Append buttons to button container
+      btnContainer.appendChild(editBtn);
+      btnContainer.appendChild(deleteBtn);
+
+      // Append all elements to the card
+      card.appendChild(img);
+      card.appendChild(title);
+      card.appendChild(desc);
+      card.appendChild(btnContainer);
+
+      /* ── Event Handlers attached to this card ── */
+
+      // Click on card body → select it (image selection event)
+      card.addEventListener("click", function() {
+        selectedIndex = index;
+        displayGallery(); // re-render to update selected highlight
+      });
+
+      // Delete button click → remove from array and re-render
+      deleteBtn.addEventListener("click", function(e) {
+        e.stopPropagation(); // prevent card click from also firing
+        removeImage(index);
+        displayGallery();
+      });
+
+      // Edit button click → load this card's data into the form
+      editBtn.addEventListener("click", function(e) {
+        e.stopPropagation();
+        loadEditForm(index);
+      });
+
+      return card;
+    }
+
+    // displayGallery — clears the gallery and rebuilds it from imageArray
+    function displayGallery() {
+      clearGallery();
+
+      // Loop through imageArray and create a card for each image
+      for (var i = 0; i < imageArray.length; i++) {
+        var card = createCard(imageArray[i], i);
+        document.getElementById("gallery").appendChild(card);
+      }
+
+      updateCounter();
+    }
+
+    // loadEditForm — fills the form with an existing image's data for editing
+    function loadEditForm(index) {
+      editingIndex = index;
+
+      // Fill form fields with current image data
+      document.getElementById("input-url").value   = imageArray[index].url;
+      document.getElementById("input-title").value = imageArray[index].title;
+      document.getElementById("input-desc").value  = imageArray[index].description;
+
+      // Update form heading and button label to show "edit" mode
+      document.getElementById("form-title").innerHTML   = "Edit Image";
+      document.getElementById("btn-submit").innerHTML   = "Save Changes";
+      document.getElementById("btn-cancel").style.display = "inline-block";
+
+      // Scroll to the form so the user can see it
+      document.getElementById("image-form").scrollIntoView();
+    }
+
+    // cancelEdit — resets the form back to "add" mode
+    function cancelEdit() {
+      editingIndex = -1;
+      document.getElementById("image-form").reset();
+      document.getElementById("form-title").innerHTML     = "Add New Image";
+      document.getElementById("btn-submit").innerHTML     = "Add Image";
+      document.getElementById("btn-cancel").style.display = "none";
+
+      // Clear any validation error messages
+      document.getElementById("err-url").innerHTML   = "";
+      document.getElementById("err-title").innerHTML = "";
+      document.getElementById("input-url").classList.remove("invalid");
+      document.getElementById("input-title").classList.remove("invalid");
+    }
+
+
+    /* =====================================================
+     * 5. EVENT HANDLERS
+     * ===================================================== */
+
+    // Form submit event → add or update an image
+    document.getElementById("image-form").addEventListener("submit", function(e) {
+      e.preventDefault(); // stop the page from reloading
+
+      // Validate before doing anything
+      if (!validateForm()) {
+        return;
+      }
+
+      // Read form values
+      var url   = document.getElementById("input-url").value.trim();
+      var title = document.getElementById("input-title").value.trim();
+      var desc  = document.getElementById("input-desc").value.trim();
+
+      if (editingIndex === -1) {
+        // No image is being edited — add a new one
+        addImage(url, title, desc);
+      } else {
+        // An image is being edited — update it
+        updateImage(editingIndex, url, title, desc);
+        cancelEdit(); // reset form back to add mode
+      }
+
+      displayGallery();
+
+      // Clear the form after adding (not after editing — cancelEdit handles that)
+      if (editingIndex === -1) {
+        document.getElementById("image-form").reset();
+      }
+    });
+
+    // Cancel Edit button click → reset form to add mode
+    document.getElementById("btn-cancel").addEventListener("click", function() {
+      cancelEdit();
+    });
+
+  </script>
+</body>
+</html>
